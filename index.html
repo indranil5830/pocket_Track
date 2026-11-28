@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PocketTrack — Daily Expense Tracker</title>
+  <style>
+    :root { --green:#157a53; --green-dark:#0f5b3e; --mint:#e9f7f0; --ink:#17231e; --muted:#68756e; --line:#dce7e0; --card:#fff; }
+    * { box-sizing:border-box; } body { margin:0; color:var(--ink); font:15px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; background:#f5f8f6; }
+    header { background:linear-gradient(120deg,#0e6847,#199764); color:white; padding:32px max(20px, calc((100vw - 1100px)/2)); }
+    .brand { display:flex; align-items:center; gap:11px; font-weight:800; font-size:22px; } .mark { display:grid; place-items:center; width:35px; height:35px; border-radius:11px; background:#d6fae8; color:var(--green-dark); }
+    header p { margin:7px 0 0; opacity:.86; } main { max-width:1100px; margin:28px auto; padding:0 20px 45px; }
+    .grid { display:grid; grid-template-columns:370px 1fr; gap:22px; } .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:21px; box-shadow:0 4px 18px #174d3510; }
+    h1,h2,h3 { margin:0; } h2 { font-size:17px; } .field { display:grid; gap:6px; margin-top:14px; font-weight:650; font-size:13px; } input,select { width:100%; border:1px solid #cddbd3; border-radius:9px; padding:10px 11px; font:inherit; color:inherit; background:white; } input:focus,select:focus { outline:3px solid #b9ebd1; border-color:var(--green); }
+    button { border:0; border-radius:9px; padding:11px 14px; font:inherit; font-weight:750; cursor:pointer; } .primary { width:100%; margin-top:19px; background:var(--green); color:#fff; } .primary:hover { background:var(--green-dark); }
+    .summary { display:grid; grid-template-columns:repeat(3,1fr); gap:13px; } .summary .card { padding:17px; } .label { color:var(--muted); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; } .money { margin-top:7px; font-size:25px; font-weight:800; }
+    .chart { margin-top:21px; } .bars { min-height:118px; display:flex; align-items:end; gap:11px; margin-top:16px; padding:0 4px; } .bar-wrap { flex:1; text-align:center; min-width:34px; } .bar { min-height:4px; border-radius:7px 7px 2px 2px; background:linear-gradient(#3fb783,#137451); } .bar-wrap span { display:block; margin-top:6px; color:var(--muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; }
+    .list-card { margin-top:22px; } .list-head { display:flex; align-items:center; justify-content:space-between; gap:10px; } .filters { display:flex; gap:8px; } .filters select { width:auto; padding:7px; font-size:13px; }
+    .expense { display:grid; grid-template-columns:38px 1fr auto 34px 34px; align-items:center; gap:10px; padding:13px 0; border-top:1px solid var(--line); } .expense:first-of-type { margin-top:12px; } .badge { display:grid; place-items:center; background:var(--mint); border-radius:10px; width:36px; height:36px; } .expense strong { display:block; } .expense small { color:var(--muted); } .delete { padding:6px; background:transparent; color:#a33434; font-size:17px; } .edit { padding:6px; background:transparent; color:var(--green); font-size:15px; }
+    .empty { color:var(--muted); text-align:center; padding:35px 10px 18px; } .hint { color:var(--muted); margin:7px 0 0; font-size:13px; } @media (max-width:760px) { .grid { grid-template-columns:1fr; } .summary { grid-template-columns:1fr; } .list-head { align-items:flex-start; flex-direction:column; } }
+  </style>
+</head>
+<body>
+  <header><div class="brand"><span class="mark">₹</span> PocketTrack</div><p>Small choices, clearer money habits.</p></header>
+  <main>
+    <div class="grid">
+      <section class="card"><h2 id="form-title">Add an expense</h2><p class="hint">Keep track of where your money goes.</p>
+        <form id="expense-form"><input id="editing" type="hidden" />
+          <label class="field">Amount (₹)<input id="amount" type="number" min="0.01" step="0.01" placeholder="e.g. 250" required /></label>
+          <label class="field">Category<select id="category"><option>Food</option><option>Travel</option><option>Shopping</option><option>Bills</option><option>Health</option><option>Other</option></select></label>
+          <label class="field">Date<input id="date" type="date" required /></label>
+          <label class="field">Note <input id="note" maxlength="50" placeholder="e.g. Lunch with friends" /></label>
+          <button class="primary" type="submit">Save expense</button>
+        </form>
+      </section>
+      <section>
+        <div class="summary"><article class="card"><div class="label">Today</div><div class="money" id="today-total">₹0</div></article><article class="card"><div class="label">This week</div><div class="money" id="week-total">₹0</div></article><article class="card"><div class="label">This month</div><div class="money" id="month-total">₹0</div></article></div>
+        <article class="card chart"><h2>Spending by category</h2><div class="bars" id="bars"></div></article>
+        <article class="card list-card"><div class="list-head"><div><h2>Your expenses</h2><p class="hint" id="count">No expenses yet</p></div><div class="filters"><select id="filter-category"><option value="All">All categories</option><option>Food</option><option>Travel</option><option>Shopping</option><option>Bills</option><option>Health</option><option>Other</option></select><select id="filter-period"><option value="All">All time</option><option value="Today">Today</option><option value="Month">This month</option></select></div></div><div id="expenses"></div></article>
+      </section>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id), key = 'pockettrack-expenses';
+    const icons = { Food:'🍜', Travel:'🚌', Shopping:'🛍️', Bills:'🧾', Health:'💚', Other:'•' };
+    let expenses = JSON.parse(localStorage.getItem(key) || '[]');
+    const localDay = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    $('date').value = localDay(new Date());
+    const money = n => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);
+    const safe = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
+    const sameDay = (a,b) => localDay(a) === localDay(b);
+    function sum(filter) { return expenses.filter(filter).reduce((a,e)=>a+Number(e.amount),0); }
+    function render() {
+      localStorage.setItem(key, JSON.stringify(expenses)); const now = new Date();
+      const startWeek = new Date(now); startWeek.setDate(now.getDate() - ((now.getDay()+6)%7)); startWeek.setHours(0,0,0,0);
+      $('today-total').textContent = money(sum(e=>sameDay(new Date(e.date+'T00:00:00'),now)));
+      $('week-total').textContent = money(sum(e=>new Date(e.date+'T00:00:00') >= startWeek));
+      $('month-total').textContent = money(sum(e=>{let d=new Date(e.date+'T00:00:00'); return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()}));
+      const categories=['Food','Travel','Shopping','Bills','Health','Other']; const totals=categories.map(c=>sum(e=>e.category===c)); const max=Math.max(...totals,1);
+      $('bars').innerHTML=categories.map((c,i)=>`<div class="bar-wrap" title="${c}: ${money(totals[i])}"><div class="bar" style="height:${Math.max(totals[i]/max*100,4)}px"></div><span>${c}</span></div>`).join('');
+      const cat=$('filter-category').value, period=$('filter-period').value;
+      const shown=expenses.filter(e=>{let d=new Date(e.date+'T00:00:00'); return (cat==='All'||e.category===cat)&&(period==='All'||(period==='Today'&&sameDay(d,now))||(period==='Month'&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()))}).sort((a,b)=>b.date.localeCompare(a.date));
+      $('count').textContent=`${shown.length} expense${shown.length===1?'':'s'} shown`;
+      $('expenses').innerHTML=shown.length ? shown.map(e=>`<div class="expense"><span class="badge">${icons[e.category]}</span><div><strong>${safe(e.note || e.category)}</strong><small>${e.category} · ${new Date(e.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></div><strong>${money(e.amount)}</strong><button class="edit" aria-label="Edit ${safe(e.note||e.category)}" onclick="editExpense('${e.id}')">✎</button><button class="delete" aria-label="Delete ${safe(e.note||e.category)}" onclick="removeExpense('${e.id}')">×</button></div>`).join('') : '<div class="empty">No matching expenses. Add your first one above.</div>';
+    }
+    function removeExpense(id) { expenses=expenses.filter(e=>e.id!==id); render(); }
+    function editExpense(id) { const e=expenses.find(x=>x.id===id); $('editing').value=e.id; $('amount').value=e.amount; $('category').value=e.category; $('date').value=e.date; $('note').value=e.note; $('form-title').textContent='Edit expense'; $('expense-form').querySelector('button').textContent='Update expense'; window.scrollTo({top:0,behavior:'smooth'}); }
+    window.removeExpense = removeExpense; window.editExpense = editExpense;
+    $('expense-form').addEventListener('submit', e=>{ e.preventDefault(); const id=$('editing').value; const record={id:id||crypto.randomUUID(),amount:$('amount').value,category:$('category').value,date:$('date').value,note:$('note').value.trim()}; expenses=id?expenses.map(x=>x.id===id?record:x):[...expenses,record]; e.target.reset(); $('date').value=localDay(new Date()); $('editing').value=''; $('form-title').textContent='Add an expense'; e.target.querySelector('button').textContent='Save expense'; render(); });
+    ['filter-category','filter-period'].forEach(id=>$(id).addEventListener('change',render)); render();
+  </script>
+</body>
+</html>
